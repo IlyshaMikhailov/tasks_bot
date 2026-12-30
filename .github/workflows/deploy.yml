@@ -1,0 +1,36 @@
+name: Deploy Tasks Bot to VPS
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: Update & Restart tasks_bot on VPS
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          password: ${{ secrets.VPS_PASSWORD }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: 22
+          script: |
+            set -e
+            cd ~/tasks_bot
+            git pull origin main
+            .venv/bin/pip install -r requirements.txt --quiet
+            systemctl restart tasks_bot
+            sleep 2
+            if systemctl is-active --quiet tasks_bot; then
+              echo "✅ tasks_bot успешно обновлён и запущен!"
+            else
+              echo "❌ Ошибка запуска tasks_bot! Последние логи:"
+              journalctl -u tasks_bot -n 30 --no-pager
+              exit 1
+            fi
